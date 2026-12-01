@@ -14,6 +14,7 @@ export default function InvoiceDetail() {
   const [invoice, setInvoice] = useState(null)
   const [orgLogo, setOrgLogo] = useState('')
   const [orgLicense, setOrgLicense] = useState('')
+  const [orgCR, setOrgCR] = useState('')
   const [qrDataUrl, setQrDataUrl] = useState('')
   const printRef = useRef()
 
@@ -23,7 +24,7 @@ export default function InvoiceDetail() {
         setInvoice(data)
         if (data.orgId) {
           api.getOrg(data.orgId)
-            .then(o => { if (o) { setOrgLogo(o.logo || ''); setOrgLicense(o.licenseNumber || '') } })
+            .then(o => { if (o) { setOrgLogo(o.logo || ''); setOrgLicense(o.licenseNumber || ''); setOrgCR(o.commercialReg || '') } })
             .catch(() => {})
         }
         if (data.docType !== 'internal') {
@@ -149,7 +150,7 @@ export default function InvoiceDetail() {
               {org.nameEn && <p className="text-slate-500 text-sm">{org.nameEn}</p>}
               <div className="mt-2 space-y-0.5 text-sm text-slate-500 print:text-xs">
                 {org.taxNumber && <p>الرقم الضريبي: <span className="font-mono">{org.taxNumber}</span></p>}
-                {org.commercialReg && <p>السجل التجاري: <span className="font-mono">{org.commercialReg}</span></p>}
+                {(org.commercialReg || orgCR) && <p>السجل التجاري: <span className="font-mono">{org.commercialReg || orgCR}</span></p>}
                 {(org.licenseNumber || orgLicense) && <p>رقم الترخيص: <span className="font-mono">{org.licenseNumber || orgLicense}</span></p>}
                 {org.address && <p>{org.address}</p>}
                 {org.phone && <p>هاتف: {org.phone}</p>}
