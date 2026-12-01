@@ -399,6 +399,9 @@ export default function InvoiceDetail() {
                       {actionLabels[a.action] || a.action}
                     </span>
                     <span className="text-slate-600">{a.by}</span>
+                    {a.issueDate && (
+                      <span className="text-xs text-amber-700">بتاريخ إصدار {a.issueDate.split('-').reverse().join('/')}</span>
+                    )}
                   </div>
                   <span className="text-slate-400 text-xs">
                     {new Date(a.at).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' })}

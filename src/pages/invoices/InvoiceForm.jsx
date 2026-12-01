@@ -31,6 +31,8 @@ export default function InvoiceForm() {
   const [notes, setNotes] = useState('')
   const today = () => new Date().toLocaleDateString('en-CA') // YYYY-MM-DD, local
   const [supplyDate, setSupplyDate] = useState(today())
+  const [issueDate, setIssueDate] = useState(today())
+  const canSetIssueDate = userData?.role === 'superadmin'
   const [status, setStatus] = useState('issued')
   const [docType, setDocType] = useState('tax')
   const [discount, setDiscount] = useState(0)
@@ -165,6 +167,7 @@ export default function InvoiceForm() {
         subtotal, discount: discountVal, discountType, taxableBase,
         vat, total, notes, status,
         supplyDate: isInternal ? null : supplyDate,
+        issueDate: canSetIssueDate && status !== 'draft' ? issueDate : undefined,
       }
 
       if (isEdit) {
@@ -279,7 +282,7 @@ export default function InvoiceForm() {
               </div>
             )}
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className={`grid gap-4 ${canSetIssueDate ? 'grid-cols-3' : 'grid-cols-2'}`}>
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1">الحالة</label>
               <select value={status} onChange={e => setStatus(e.target.value)}
@@ -289,6 +292,14 @@ export default function InvoiceForm() {
                 <option value="paid">مدفوعة</option>
               </select>
             </div>
+            {canSetIssueDate && (
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">تاريخ الإصدار</label>
+                <input type="date" value={issueDate} max={today()} disabled={status === 'draft'}
+                  onChange={e => setIssueDate(e.target.value || today())}
+                  className="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-slate-100 disabled:text-slate-500" />
+              </div>
+            )}
             {!isInternal && (
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1">تاريخ التوريد</label>
@@ -297,6 +308,11 @@ export default function InvoiceForm() {
               </div>
             )}
           </div>
+          {canSetIssueDate && (
+            <p className="text-xs text-slate-400">
+              تاريخ الإصدار هو اليوم افتراضيًا. يمكن إرجاعه لإدخال فواتير سابقة، بشرط ألا يسبق آخر مستند صادر من النوع نفسه، ويُسجَّل وقت الإدخال الفعلي في سجل التدقيق.
+            </p>
+          )}
         </div>
 
         <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">

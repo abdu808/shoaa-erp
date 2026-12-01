@@ -49,6 +49,18 @@ export const invoicesRepo = {
 
   findById: (id) => prisma.invoice.findUnique({ where: { id } }),
 
+  // Issue date of the newest live document of this type (drafts and cancelled
+  // ones excluded). Used to keep a chosen issue date in step with numbering.
+  latestIssuedAt: async (orgId, docType, exceptId) => {
+    const rows = await prisma.invoice.findMany({
+      where: { orgId, docType, status: { notIn: ['draft', 'cancelled'] } },
+      orderBy: { createdAt: 'desc' },
+      take: 2,
+    })
+    const row = rows.find((r) => r.id !== exceptId)
+    return row ? new Date(row.createdAt) : null
+  },
+
   // Atomic, gap-free numbering + insert in ONE transaction.
   // DB-agnostic: uses Prisma interactive transaction (no raw SQLite).
   // UNIQUE(orgId, invoiceNumber) is the hard safety net against dupes.
@@ -81,7 +93,7 @@ export const invoicesRepo = {
         : inv.invoiceNumber
       return tx.invoice.update({
         where: { id },
-        data: { ...data, invoiceNumber, createdAt: new Date() },
+        data: { ...data, invoiceNumber, createdAt: data.createdAt || new Date() },
       })
     })),
 
