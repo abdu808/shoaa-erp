@@ -7,6 +7,26 @@ const DOC_TYPES = new Set(['tax', 'internal', 'credit', 'debit'])
 const cleanDocType = (t) => (DOC_TYPES.has(t) ? t : 'tax')
 const cleanDate = (d) => (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : null)
 
+// Calendar day in Riyadh (UTC+3, no DST) for a Date
+const riyadhDay = (d) => new Date(d.getTime() + 3 * 3600 * 1000).toISOString().slice(0, 10)
+
+// A system admin may issue a document with an earlier issue date, e.g. to
+// enter invoices from a previous system. Returns { at } (a Date, or null to
+// use "now") or { error }. Rules: never in the future, and never earlier than
+// the newest live document of the same type, so dates follow the numbering.
+async function resolveIssueDate(req, { orgId, docType, exceptId }) {
+  const day = cleanDate(req.body?.issueDate)
+  const today = riyadhDay(new Date())
+  if (!day || day === today) return { at: null }
+  if (!isSuper(req)) return { error: 'تحديد تاريخ الإصدار متاح لمدير النظام فقط' }
+  if (day > today) return { error: 'تاريخ الإصدار لا يمكن أن يكون في المستقبل' }
+  const latest = await invoicesRepo.latestIssuedAt(orgId, docType, exceptId)
+  if (latest && day < riyadhDay(latest)) {
+    return { error: `تاريخ الإصدار يسبق آخر مستند صادر من النوع نفسه (${riyadhDay(latest)})` }
+  }
+  return { at: new Date(`${day}T12:00:00+03:00`), day }
+}
+
 export default async function invoicesRoutes(app) {
   app.addHook('preHandler', requireAuth)
 
@@ -37,7 +57,16 @@ export default async function invoicesRoutes(app) {
     const money = computeTotals({ ...p, docType })
     const wantsPaid = p.status === 'paid' && docType !== 'internal'
     const status = p.status === 'draft' ? 'draft' : wantsPaid ? 'paid' : 'issued'
-    const audit = [{ action: 'created', by: actor.email, at: now }]
+    let issue = { at: null }
+    if (status !== 'draft') {
+      issue = await resolveIssueDate(req, { orgId, docType })
+      if (issue.error) return reply.code(400).send({ error: issue.error })
+    }
+    // The audit trail keeps the real time of entry next to the chosen date.
+    const audit = [{
+      action: 'created', by: actor.email, at: now,
+      ...(issue.at ? { issueDate: issue.day } : {}),
+    }]
     // "Paid on issue" must leave a payment behind, or the balance and the
     // status would disagree.
     const payments = wantsPaid && money.total > 0
@@ -61,6 +90,7 @@ export default async function invoicesRoutes(app) {
       payments,
       createdBy: actor,
       audit,
+      ...(issue.at ? { createdAt: issue.at } : {}),
     }
     return invoicesRepo.createWithNumber({ org, payload })
   })
@@ -97,6 +127,12 @@ export default async function invoicesRoutes(app) {
 
     const org = await orgsRepo.findById(inv.orgId)
     if (!org) return reply.code(400).send({ error: 'مؤسسة غير صالحة' })
+    const issue = await resolveIssueDate(req, { orgId: inv.orgId, docType, exceptId: inv.id })
+    if (issue.error) return reply.code(400).send({ error: issue.error })
+    if (issue.at) {
+      data.createdAt = issue.at
+      audit[audit.length - 1].issueDate = issue.day
+    }
     const wantsPaid = p.status === 'paid' && docType !== 'internal'
     data.status = wantsPaid ? 'paid' : 'issued'
     if (wantsPaid && money.total > 0) {
