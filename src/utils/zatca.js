@@ -24,6 +24,14 @@ export function formatCurrency(amount) {
   return `${n} ر.س`
 }
 
+// Amount without the currency suffix, for table cells
+export function formatNumber(amount) {
+  return new Intl.NumberFormat('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(Number(amount) || 0)
+}
+
 export function formatDate(date) {
   if (!date) return ''
   const d = date.toDate ? date.toDate() : new Date(date)

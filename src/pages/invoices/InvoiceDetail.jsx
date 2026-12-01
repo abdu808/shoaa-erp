@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom'
 import { api } from '../../api'
 import Layout from '../../components/layout/Layout'
 import { Printer, ArrowRight, CheckCircle } from 'lucide-react'
-import { formatCurrency, formatGregorian, formatHijri, displayNumber, generateZatcaQR, amountToArabicWords } from '../../utils/zatca'
+import { formatCurrency, formatNumber, formatGregorian, formatHijri, displayNumber, generateZatcaQR, amountToArabicWords } from '../../utils/zatca'
 import QRCode from 'qrcode'
 
 const statusLabels = { draft: 'مسودة', issued: 'صادرة', partial: 'مدفوعة جزئيًا', paid: 'مدفوعة', cancelled: 'ملغاة' }
@@ -13,6 +13,8 @@ export default function InvoiceDetail() {
   const navigate = useNavigate()
   const [invoice, setInvoice] = useState(null)
   const [orgLogo, setOrgLogo] = useState('')
+  const [orgLicense, setOrgLicense] = useState('')
+  const [orgCR, setOrgCR] = useState('')
   const [qrDataUrl, setQrDataUrl] = useState('')
   const printRef = useRef()
 
@@ -22,7 +24,7 @@ export default function InvoiceDetail() {
         setInvoice(data)
         if (data.orgId) {
           api.getOrg(data.orgId)
-            .then(o => { if (o) setOrgLogo(o.logo || '') })
+            .then(o => { if (o) { setOrgLogo(o.logo || ''); setOrgLicense(o.licenseNumber || ''); setOrgCR(o.commercialReg || '') } })
             .catch(() => {})
         }
         if (data.docType !== 'internal') {
@@ -138,18 +140,18 @@ export default function InvoiceDetail() {
       {/* Invoice Print Area */}
       <div ref={printRef} className="bg-white rounded-2xl shadow-sm border border-slate-100 p-10 max-w-3xl mx-auto print:shadow-none print:rounded-none print:border-none" id="invoice-print">
         {/* Header */}
-        <div className="flex justify-between items-start gap-6 mb-8 pb-6 border-b-2 border-slate-100 print:mb-5 print:pb-4">
+        <div className="flex justify-between items-start gap-6 mb-8 pb-6 border-b-2 border-slate-100 print:mb-4 print:pb-3">
           <div className="flex items-start gap-4 min-w-0">
             {orgLogo && (
-              <img src={orgLogo} alt="شعار" className="h-24 w-24 shrink-0 object-contain print:h-20 print:w-20" />
+              <img src={orgLogo} alt="شعار" className="h-28 w-28 shrink-0 object-contain" />
             )}
             <div className="min-w-0">
               <h1 className="text-2xl font-bold text-slate-800 leading-snug print:text-xl">{org.name}</h1>
               {org.nameEn && <p className="text-slate-500 text-sm">{org.nameEn}</p>}
               <div className="mt-2 space-y-0.5 text-sm text-slate-500 print:text-xs">
                 {org.taxNumber && <p>الرقم الضريبي: <span className="font-mono">{org.taxNumber}</span></p>}
-                {org.commercialReg && <p>السجل التجاري: <span className="font-mono">{org.commercialReg}</span></p>}
-                {org.licenseNumber && <p>رقم الترخيص: <span className="font-mono">{org.licenseNumber}</span></p>}
+                {(org.commercialReg || orgCR) && <p>السجل التجاري: <span className="font-mono">{org.commercialReg || orgCR}</span></p>}
+                {(org.licenseNumber || orgLicense) && <p>رقم الترخيص: <span className="font-mono">{org.licenseNumber || orgLicense}</span></p>}
                 {org.address && <p>{org.address}</p>}
                 {org.phone && <p>هاتف: {org.phone}</p>}
               </div>
@@ -194,7 +196,7 @@ export default function InvoiceDetail() {
         </div>
 
         {/* Client Info */}
-        <div className="bg-slate-50 rounded-xl p-5 mb-8 print:p-4 print:mb-5">
+        <div className="bg-slate-50 rounded-xl p-5 mb-8 print:px-4 print:py-3 print:mb-4">
           <p className="text-xs font-medium text-slate-400 mb-2">{isInternal ? 'إلى الفرع / الجهة' : 'فاتورة إلى'}</p>
           <p className="font-bold text-slate-800 text-lg">{client.name}</p>
           <div className="mt-1 space-y-0.5 text-sm text-slate-500">
@@ -206,14 +208,17 @@ export default function InvoiceDetail() {
 
         {/* Items Table */}
         <table className="w-full text-sm mb-8 print:mb-5">
+          {/* Money columns are kept as narrow as their figures so the
+              description gets the spare width; the currency is named once in
+              the headers instead of on every cell. */}
           <thead>
-            <tr className="bg-slate-800 text-white">
-              <th className="px-4 py-3 text-right rounded-r-lg">#</th>
-              <th className="px-4 py-3 text-right">الوصف</th>
-              <th className="px-3 py-3 text-center whitespace-nowrap">الكمية</th>
-              <th className="px-3 py-3 text-center whitespace-nowrap">سعر الوحدة</th>
-              {!isInternal && <th className="px-3 py-3 text-center whitespace-nowrap">نسبة الضريبة</th>}
-              <th className="px-3 py-3 text-left rounded-l-lg whitespace-nowrap">{isInternal ? 'المبلغ' : 'المبلغ قبل الضريبة'}</th>
+            <tr className="text-white leading-tight [&>th]:bg-slate-800 [&>th]:shadow-[0_0_0_0.5px_rgb(30_41_59)]">
+              <th className="px-3 py-3 text-right rounded-r-lg">#</th>
+              <th className="px-3 py-3 text-right w-full">الوصف</th>
+              <th className="px-2 py-3 text-center">الكمية</th>
+              <th className="px-2 py-3 text-center">سعر الوحدة<br /><span className="text-[10px] font-normal opacity-80">ر.س</span></th>
+              {!isInternal && <th className="px-2 py-3 text-center">نسبة<br />الضريبة</th>}
+              <th className="px-3 py-3 text-left rounded-l-lg">{isInternal ? 'المبلغ' : <>المبلغ قبل<br />الضريبة</>}<br /><span className="text-[10px] font-normal opacity-80">ر.س</span></th>
             </tr>
           </thead>
           <tbody>
@@ -221,12 +226,12 @@ export default function InvoiceDetail() {
               const catLabels = { standard: '15%', zero: 'صفري', exempt: 'معفى' }
               return (
               <tr key={i} className={i % 2 === 0 ? 'bg-white' : 'bg-slate-50'}>
-                <td className="px-4 py-3 text-slate-500">{i + 1}</td>
-                <td className="px-4 py-3 text-slate-700">{item.description}</td>
-                <td className="px-3 py-3 text-center text-slate-600">{item.quantity}</td>
-                <td className="px-3 py-3 text-center text-slate-600 whitespace-nowrap">{formatCurrency(item.unitPrice)}</td>
-                {!isInternal && <td className="px-3 py-3 text-center text-slate-600 whitespace-nowrap">{catLabels[item.taxCat || 'standard']}</td>}
-                <td className="px-3 py-3 text-left font-medium text-slate-800 whitespace-nowrap">{formatCurrency(item.total)}</td>
+                <td className="px-3 py-3 text-slate-500 align-top">{i + 1}</td>
+                <td className="px-3 py-3 text-slate-700 leading-relaxed align-top">{item.description}</td>
+                <td className="px-2 py-3 text-center text-slate-600 align-top">{item.quantity}</td>
+                <td className="px-2 py-3 text-center text-slate-600 whitespace-nowrap align-top">{formatNumber(item.unitPrice)}</td>
+                {!isInternal && <td className="px-2 py-3 text-center text-slate-600 whitespace-nowrap align-top">{catLabels[item.taxCat || 'standard']}</td>}
+                <td className="px-3 py-3 text-left font-medium text-slate-800 whitespace-nowrap align-top">{formatNumber(item.total)}</td>
               </tr>
             )})}
           </tbody>
@@ -286,21 +291,22 @@ export default function InvoiceDetail() {
           </div>
         )}
 
-        {/* Signature + stamp: a printed invoice is usually signed and stamped */}
-        <div className="keep-together grid grid-cols-2 gap-10 mt-8 text-sm text-slate-500 print:mt-6">
+        {/* Signature + stamp: room for a handwritten signature and a round stamp */}
+        <div className="keep-together grid grid-cols-2 gap-10 mt-8 text-sm text-slate-500 print:mt-4">
           <div>
             <p>المسؤول</p>
             <p className="text-slate-700 mt-1 h-5">{invoice.createdBy?.name || ''}</p>
-            <div className="border-t border-slate-300 mt-8 pt-1 text-xs text-slate-400">التوقيع</div>
+            <div className="h-[4.75rem]"></div>
+            <div className="border-t border-slate-300 pt-1 text-xs text-slate-400">التوقيع</div>
           </div>
           <div>
             <p>الختم</p>
-            <p className="h-5 mt-1"></p>
-            <div className="border-t border-slate-300 mt-8 pt-1 text-xs text-slate-400">ختم الجهة</div>
+            <div className="h-24 mt-1 rounded-xl border border-dashed border-slate-200"></div>
+            <div className="pt-1 text-xs text-slate-400">ختم الجهة</div>
           </div>
         </div>
 
-        <div className="border-t border-slate-100 mt-6 pt-4 text-center text-xs text-slate-400 space-y-1 print:mt-4 print:pt-3">
+        <div className="border-t border-slate-100 mt-6 pt-4 text-center text-xs text-slate-400 space-y-1 print:mt-3 print:pt-2">
           {isInternal ? (
             <p>مستند داخلي بين فروع نفس المنشأة (نفس الرقم الضريبي) — غير خاضع لضريبة القيمة المضافة ولا يُرفع لهيئة الزكاة</p>
           ) : isNote ? (
