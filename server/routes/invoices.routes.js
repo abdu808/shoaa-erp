@@ -1,6 +1,11 @@
 import { invoicesRepo } from '../repos/invoices.js'
 import { orgsRepo } from '../repos/organizations.js'
 import { requireAuth, scopeOrgId, assertOwns, isSuper } from '../auth.js'
+import { computeTotals } from '../totals.js'
+
+const DOC_TYPES = new Set(['tax', 'internal', 'credit', 'debit'])
+const cleanDocType = (t) => (DOC_TYPES.has(t) ? t : 'tax')
+const cleanDate = (d) => (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : null)
 
 export default async function invoicesRoutes(app) {
   app.addHook('preHandler', requireAuth)
@@ -26,27 +31,36 @@ export default async function invoicesRoutes(app) {
     if (!org) return reply.code(400).send({ error: 'مؤسسة غير صالحة' })
 
     const actor = { uid: req.user.id, name: req.user.name, email: req.user.email }
+    const now = new Date().toISOString()
+    const docType = cleanDocType(p.docType)
+    // Money is recomputed here; the figures sent by the browser are ignored.
+    const money = computeTotals({ ...p, docType })
+    const wantsPaid = p.status === 'paid' && docType !== 'internal'
+    const status = p.status === 'draft' ? 'draft' : wantsPaid ? 'paid' : 'issued'
+    const audit = [{ action: 'created', by: actor.email, at: now }]
+    // "Paid on issue" must leave a payment behind, or the balance and the
+    // status would disagree.
+    const payments = wantsPaid && money.total > 0
+      ? [{ amount: money.total, method: 'نقدًا', note: 'مدفوعة عند الإصدار', date: now, by: actor.email }]
+      : []
+    if (payments.length) audit.push({ action: 'payment', by: actor.email, at: now })
     const payload = {
       orgId,
       orgName: p.orgName ?? org.name,
-      docType: p.docType || 'tax',
+      docType,
       refInvoice: p.refInvoice ?? null,
       invoiceType: p.invoiceType ?? null,
       orgData: p.orgData ?? {},
       clientId: p.clientId ?? null,
       clientName: p.clientName ?? null,
       clientData: p.clientData ?? {},
-      items: p.items ?? [],
-      subtotal: +p.subtotal || 0,
-      discount: +p.discount || 0,
-      discountType: p.discountType || 'value',
-      taxableBase: +p.taxableBase || 0,
-      vat: +p.vat || 0,
-      total: +p.total || 0,
+      ...money,
       notes: p.notes ?? null,
-      status: p.status || 'issued',
+      supplyDate: cleanDate(p.supplyDate),
+      status,
+      payments,
       createdBy: actor,
-      audit: [{ action: 'created', by: actor.email, at: new Date().toISOString() }],
+      audit,
     }
     return invoicesRepo.createWithNumber({ org, payload })
   })
@@ -59,39 +73,58 @@ export default async function invoicesRoutes(app) {
     if (inv.status !== 'draft')
       return reply.code(400).send({ error: 'لا يمكن تعديل مستند صادر' })
     const p = req.body || {}
+    const docType = cleanDocType(p.docType ?? inv.docType)
+    const money = computeTotals({ ...p, docType })
+    const issuing = p.status && p.status !== 'draft'
+    const now = new Date().toISOString()
     const audit = [...(inv.audit || []), {
-      action: 'edited', by: req.user.email, at: new Date().toISOString(),
+      action: issuing ? 'issued' : 'edited', by: req.user.email, at: now,
     }]
-    return invoicesRepo.update(inv.id, {
-      docType: p.docType ?? inv.docType,
+    const data = {
+      docType,
       refInvoice: p.refInvoice ?? null,
       invoiceType: p.invoiceType ?? null,
       clientId: p.clientId ?? null,
       clientName: p.clientName ?? null,
       clientData: p.clientData ?? {},
-      items: p.items ?? [],
-      subtotal: +p.subtotal || 0,
-      discount: +p.discount || 0,
-      discountType: p.discountType || 'value',
-      taxableBase: +p.taxableBase || 0,
-      vat: +p.vat || 0,
-      total: +p.total || 0,
+      ...money,
       notes: p.notes ?? null,
-      status: p.status || 'draft',
+      supplyDate: cleanDate(p.supplyDate),
+      status: 'draft',
       audit,
-    })
+    }
+    if (!issuing) return invoicesRepo.update(inv.id, data)
+
+    const org = await orgsRepo.findById(inv.orgId)
+    if (!org) return reply.code(400).send({ error: 'مؤسسة غير صالحة' })
+    const wantsPaid = p.status === 'paid' && docType !== 'internal'
+    data.status = wantsPaid ? 'paid' : 'issued'
+    if (wantsPaid && money.total > 0) {
+      data.payments = [{
+        amount: money.total, method: 'نقدًا', note: 'مدفوعة عند الإصدار',
+        date: now, by: req.user.email,
+      }]
+      data.audit = [...audit, { action: 'payment', by: req.user.email, at: now }]
+    }
+    // Refresh the seller snapshot: the org may have changed since the draft.
+    if (p.orgData) data.orgData = p.orgData
+    return invoicesRepo.issueDraft({ org, id: inv.id, data })
   })
 
-  const transition = (action, status) => async (req, reply) => {
+  // Cancel keeps the record and its number (an issued tax document is never
+  // deleted). Drafts are not documents yet: delete them instead.
+  app.post('/:id/cancel', async (req, reply) => {
     const inv = await invoicesRepo.findById(req.params.id)
     if (!inv) return reply.code(404).send({ error: 'غير موجود' })
     if (!assertOwns(req, reply, inv.orgId)) return
+    if (inv.status === 'draft')
+      return reply.code(400).send({ error: 'المسودة تُحذف ولا تُلغى' })
+    if (inv.status === 'cancelled') return inv
     const audit = [...(inv.audit || []), {
-      action, by: req.user.email, at: new Date().toISOString(),
+      action: 'cancelled', by: req.user.email, at: new Date().toISOString(),
     }]
-    return invoicesRepo.update(inv.id, { status, audit })
-  }
-  app.post('/:id/cancel', transition('cancelled', 'cancelled'))
+    return invoicesRepo.update(inv.id, { status: 'cancelled', audit })
+  })
 
   // Record a (partial) payment. Body: { amount, method?, note? }.
   // Omitting amount => pay the full remaining balance.
@@ -138,6 +171,10 @@ export default async function invoicesRoutes(app) {
     const inv = await invoicesRepo.findById(req.params.id)
     if (!inv) return reply.code(404).send({ error: 'غير موجود' })
     if (!assertOwns(req, reply, inv.orgId)) return
+    // Only drafts can be deleted. An issued document holds a number in the
+    // sequence; removing it would leave a gap, so it can only be cancelled.
+    if (inv.status !== 'draft')
+      return reply.code(400).send({ error: 'لا يمكن حذف مستند صادر — يمكن إلغاؤه فقط' })
     await invoicesRepo.remove(req.params.id)
     return { ok: true }
   })

@@ -16,19 +16,33 @@ body {
   min-height: 100vh;
 }
 
+/* Zero page margin leaves the browser no room for its own header/footer
+   (date, URL, page number); the invoice supplies its own padding instead. */
+@page {
+  size: A4;
+  margin: 0;
+}
+
 @media print {
   .no-print { display: none !important; }
-  body { background: #fff !important; }
+  html, body { background: #fff !important; }
   /* isolate the invoice: hide everything, show only the printable invoice */
   body * { visibility: hidden; }
   #invoice-print, #invoice-print * { visibility: visible; }
   #invoice-print {
     position: absolute;
-    inset: 0;
+    top: 0;
+    right: 0;
+    left: 0;
     margin: 0 !important;
     width: 100% !important;
     max-width: 100% !important;
+    padding: 12mm 14mm !important;
     box-shadow: none !important;
     border: none !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
+  #invoice-print tr,
+  #invoice-print .keep-together { break-inside: avoid; }
 }

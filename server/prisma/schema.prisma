@@ -28,6 +28,7 @@ model Organization {
   nameEn        String?
   taxNumber     String?
   commercialReg String?
+  licenseNumber String?  // رقم الترخيص (للمعاهد/الجمعيات)
   address       String?
   phone         String?
   email         String?
@@ -74,6 +75,7 @@ model Invoice {
   vat           Float    @default(0)
   total         Float    @default(0)
   notes         String?
+  supplyDate    String?  // تاريخ التوريد YYYY-MM-DD
   status        String   @default("issued") // draft|issued|partial|paid|cancelled
   payments      Json     @default("[]") // [{amount,date,method,note,by}]
   createdBy     Json?

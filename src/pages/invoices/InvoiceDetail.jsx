@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom'
 import { api } from '../../api'
 import Layout from '../../components/layout/Layout'
 import { Printer, ArrowRight, CheckCircle } from 'lucide-react'
-import { formatCurrency, formatDate, generateZatcaQR, amountToArabicWords } from '../../utils/zatca'
+import { formatCurrency, formatGregorian, formatHijri, displayNumber, generateZatcaQR, amountToArabicWords } from '../../utils/zatca'
 import QRCode from 'qrcode'
 
 const statusLabels = { draft: 'مسودة', issued: 'صادرة', partial: 'مدفوعة جزئيًا', paid: 'مدفوعة', cancelled: 'ملغاة' }
@@ -138,44 +138,63 @@ export default function InvoiceDetail() {
       {/* Invoice Print Area */}
       <div ref={printRef} className="bg-white rounded-2xl shadow-sm border border-slate-100 p-10 max-w-3xl mx-auto print:shadow-none print:rounded-none print:border-none" id="invoice-print">
         {/* Header */}
-        <div className="flex justify-between items-start mb-10 pb-8 border-b-2 border-slate-100">
-          <div>
+        <div className="flex justify-between items-start gap-6 mb-8 pb-6 border-b-2 border-slate-100 print:mb-5 print:pb-4">
+          <div className="flex items-start gap-4 min-w-0">
             {orgLogo && (
-              <img src={orgLogo} alt="شعار" className="h-16 mb-3 object-contain" />
+              <img src={orgLogo} alt="شعار" className="h-24 w-24 shrink-0 object-contain print:h-20 print:w-20" />
             )}
-            <h1 className="text-3xl font-bold text-slate-800">{org.name}</h1>
-            {org.nameEn && <p className="text-slate-500 text-sm">{org.nameEn}</p>}
-            <div className="mt-3 space-y-1 text-sm text-slate-500">
-              {org.taxNumber && <p>الرقم الضريبي: <span className="font-mono">{org.taxNumber}</span></p>}
-              {org.commercialReg && <p>السجل التجاري: <span className="font-mono">{org.commercialReg}</span></p>}
-              {org.address && <p>{org.address}</p>}
-              {org.phone && <p>هاتف: {org.phone}</p>}
+            <div className="min-w-0">
+              <h1 className="text-2xl font-bold text-slate-800 leading-snug print:text-xl">{org.name}</h1>
+              {org.nameEn && <p className="text-slate-500 text-sm">{org.nameEn}</p>}
+              <div className="mt-2 space-y-0.5 text-sm text-slate-500 print:text-xs">
+                {org.taxNumber && <p>الرقم الضريبي: <span className="font-mono">{org.taxNumber}</span></p>}
+                {org.commercialReg && <p>السجل التجاري: <span className="font-mono">{org.commercialReg}</span></p>}
+                {org.licenseNumber && <p>رقم الترخيص: <span className="font-mono">{org.licenseNumber}</span></p>}
+                {org.address && <p>{org.address}</p>}
+                {org.phone && <p>هاتف: {org.phone}</p>}
+              </div>
             </div>
           </div>
-          <div className="text-left">
+          <div className="shrink-0 w-56">
             <div className={`${headerColor} text-white px-6 py-3 rounded-xl text-center mb-3`}>
               <p className="text-xs opacity-80">{docTitle}</p>
-              <p className="font-mono font-bold text-lg">{invoice.invoiceNumber}</p>
+              <p className="font-mono font-bold text-lg">{displayNumber(invoice)}</p>
               {isNote && invoice.refInvoice && (
                 <p className="text-[10px] opacity-80 mt-1">مرجع: {invoice.refInvoice}</p>
               )}
             </div>
-            <div className="text-sm text-slate-500 text-center space-y-1">
-              <p>التاريخ: {formatDate(invoice.createdAt)}</p>
-              <span className={`inline-block px-3 py-1 rounded-full text-xs font-medium ${
-                invoice.status === 'paid' ? 'bg-green-100 text-green-700' :
-                invoice.status === 'partial' ? 'bg-amber-100 text-amber-700' :
-                invoice.status === 'issued' ? 'bg-blue-100 text-blue-700' :
-                'bg-slate-100 text-slate-600'
-              }`}>
-                {statusLabels[invoice.status]}
-              </span>
+            <div className="text-sm text-slate-500 space-y-1 print:text-xs">
+              <p className="flex justify-between gap-3">
+                <span>تاريخ الإصدار</span>
+                <span className="font-mono">{formatGregorian(invoice.createdAt)}</span>
+              </p>
+              <p className="flex justify-between gap-3">
+                <span>الموافق</span>
+                <span className="whitespace-nowrap">{formatHijri(invoice.createdAt)}</span>
+              </p>
+              {!isInternal && invoice.supplyDate && (
+                <p className="flex justify-between gap-3">
+                  <span>تاريخ التوريد</span>
+                  <span className="font-mono">{formatGregorian(invoice.supplyDate)}</span>
+                </p>
+              )}
+              <p className="text-center pt-1">
+                <span className={`inline-block px-3 py-1 rounded-full text-xs font-medium ${
+                  invoice.status === 'paid' ? 'bg-green-100 text-green-700' :
+                  invoice.status === 'partial' ? 'bg-amber-100 text-amber-700' :
+                  invoice.status === 'issued' ? 'bg-blue-100 text-blue-700' :
+                  invoice.status === 'cancelled' ? 'bg-red-100 text-red-700' :
+                  'bg-slate-100 text-slate-600'
+                }`}>
+                  {statusLabels[invoice.status]}
+                </span>
+              </p>
             </div>
           </div>
         </div>
 
         {/* Client Info */}
-        <div className="bg-slate-50 rounded-xl p-5 mb-8">
+        <div className="bg-slate-50 rounded-xl p-5 mb-8 print:p-4 print:mb-5">
           <p className="text-xs font-medium text-slate-400 mb-2">{isInternal ? 'إلى الفرع / الجهة' : 'فاتورة إلى'}</p>
           <p className="font-bold text-slate-800 text-lg">{client.name}</p>
           <div className="mt-1 space-y-0.5 text-sm text-slate-500">
@@ -186,15 +205,15 @@ export default function InvoiceDetail() {
         </div>
 
         {/* Items Table */}
-        <table className="w-full text-sm mb-8">
+        <table className="w-full text-sm mb-8 print:mb-5">
           <thead>
             <tr className="bg-slate-800 text-white">
               <th className="px-4 py-3 text-right rounded-r-lg">#</th>
               <th className="px-4 py-3 text-right">الوصف</th>
-              <th className="px-4 py-3 text-center">الكمية</th>
-              <th className="px-4 py-3 text-center">سعر الوحدة</th>
-              {!isInternal && <th className="px-4 py-3 text-center">الضريبة</th>}
-              <th className="px-4 py-3 text-left rounded-l-lg">الإجمالي</th>
+              <th className="px-3 py-3 text-center whitespace-nowrap">الكمية</th>
+              <th className="px-3 py-3 text-center whitespace-nowrap">سعر الوحدة</th>
+              {!isInternal && <th className="px-3 py-3 text-center whitespace-nowrap">نسبة الضريبة</th>}
+              <th className="px-3 py-3 text-left rounded-l-lg whitespace-nowrap">{isInternal ? 'المبلغ' : 'المبلغ قبل الضريبة'}</th>
             </tr>
           </thead>
           <tbody>
@@ -204,25 +223,24 @@ export default function InvoiceDetail() {
               <tr key={i} className={i % 2 === 0 ? 'bg-white' : 'bg-slate-50'}>
                 <td className="px-4 py-3 text-slate-500">{i + 1}</td>
                 <td className="px-4 py-3 text-slate-700">{item.description}</td>
-                <td className="px-4 py-3 text-center text-slate-600">{item.quantity}</td>
-                <td className="px-4 py-3 text-center text-slate-600">{formatCurrency(item.unitPrice)}</td>
-                {!isInternal && <td className="px-4 py-3 text-center text-slate-600">{catLabels[item.taxCat || 'standard']}</td>}
-                <td className="px-4 py-3 text-left font-medium text-slate-800">{formatCurrency(item.total)}</td>
+                <td className="px-3 py-3 text-center text-slate-600">{item.quantity}</td>
+                <td className="px-3 py-3 text-center text-slate-600 whitespace-nowrap">{formatCurrency(item.unitPrice)}</td>
+                {!isInternal && <td className="px-3 py-3 text-center text-slate-600 whitespace-nowrap">{catLabels[item.taxCat || 'standard']}</td>}
+                <td className="px-3 py-3 text-left font-medium text-slate-800 whitespace-nowrap">{formatCurrency(item.total)}</td>
               </tr>
             )})}
           </tbody>
         </table>
 
         {/* Totals + QR */}
-        <div className="flex justify-between items-end">
+        <div className="keep-together flex justify-between items-end">
           {qrDataUrl && (
             <div className="text-center">
               <img src={qrDataUrl} alt="QR Code" className="w-28 h-28" />
               <p className="text-xs text-slate-400 mt-1">رمز الاستجابة السريعة</p>
-              <p className="text-xs text-slate-400">ZATCA Phase 1</p>
             </div>
           )}
-          <div className="space-y-2 min-w-64">
+          <div className="space-y-2 min-w-80">
             <div className="flex justify-between text-sm text-slate-600 pb-2">
               <span>المجموع قبل الضريبة</span>
               <span>{formatCurrency(invoice.subtotal)}</span>
@@ -245,8 +263,8 @@ export default function InvoiceDetail() {
                 <span>{formatCurrency(invoice.vat)}</span>
               </div>
             )}
-            <div className="flex justify-between font-bold text-lg text-slate-800 border-t-2 border-slate-200 pt-2">
-              <span>الإجمالي</span>
+            <div className="flex justify-between gap-6 font-bold text-lg text-slate-800 border-t-2 border-slate-200 pt-2 whitespace-nowrap">
+              <span>{isInternal ? 'الإجمالي' : 'الإجمالي شامل الضريبة'}</span>
               <span>{formatCurrency(invoice.total)}</span>
             </div>
             <div className="bg-slate-50 rounded-lg p-2 mt-1 text-xs text-slate-600 text-center">
@@ -268,16 +286,27 @@ export default function InvoiceDetail() {
           </div>
         )}
 
-        <div className="border-t border-slate-100 mt-6 pt-4 text-center text-xs text-slate-400 space-y-1">
+        {/* Signature + stamp: a printed invoice is usually signed and stamped */}
+        <div className="keep-together grid grid-cols-2 gap-10 mt-8 text-sm text-slate-500 print:mt-6">
+          <div>
+            <p>المسؤول</p>
+            <p className="text-slate-700 mt-1 h-5">{invoice.createdBy?.name || ''}</p>
+            <div className="border-t border-slate-300 mt-8 pt-1 text-xs text-slate-400">التوقيع</div>
+          </div>
+          <div>
+            <p>الختم</p>
+            <p className="h-5 mt-1"></p>
+            <div className="border-t border-slate-300 mt-8 pt-1 text-xs text-slate-400">ختم الجهة</div>
+          </div>
+        </div>
+
+        <div className="border-t border-slate-100 mt-6 pt-4 text-center text-xs text-slate-400 space-y-1 print:mt-4 print:pt-3">
           {isInternal ? (
             <p>مستند داخلي بين فروع نفس المنشأة (نفس الرقم الضريبي) — غير خاضع لضريبة القيمة المضافة ولا يُرفع لهيئة الزكاة</p>
           ) : isNote ? (
-            <p>{docTitle} مرتبط بالفاتورة رقم ({invoice.refInvoice}) — مستند ضريبي معتمد وفق متطلبات هيئة الزكاة والضريبة والجمارك</p>
+            <p>{docTitle} مرتبط بالفاتورة رقم ({invoice.refInvoice})</p>
           ) : (
-            <p>هذه فاتورة ضريبية إلكترونية معتمدة وفق متطلبات هيئة الزكاة والضريبة والجمارك</p>
-          )}
-          {invoice.createdBy?.name && (
-            <p>أصدرها: {invoice.createdBy.name} · {formatDate(invoice.createdAt)}</p>
+            <p>فاتورة ضريبية صادرة إلكترونيًا</p>
           )}
         </div>
       </div>

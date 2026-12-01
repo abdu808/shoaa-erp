@@ -29,6 +29,8 @@ export default function InvoiceForm() {
   const [selectedClient, setSelectedClient] = useState('')
   const [items, setItems] = useState([{ ...emptyItem }])
   const [notes, setNotes] = useState('')
+  const today = () => new Date().toLocaleDateString('en-CA') // YYYY-MM-DD, local
+  const [supplyDate, setSupplyDate] = useState(today())
   const [status, setStatus] = useState('issued')
   const [docType, setDocType] = useState('tax')
   const [discount, setDiscount] = useState(0)
@@ -63,6 +65,7 @@ export default function InvoiceForm() {
       setDocType(d.docType || 'tax')
       setSelectedOrg(d.orgId || '')
       setNotes(d.notes || '')
+      setSupplyDate(d.supplyDate || today())
       setStatus(d.status || 'draft')
       setDiscount(d.discount || 0)
       setDiscountType(d.discountType || 'value')
@@ -151,6 +154,7 @@ export default function InvoiceForm() {
         orgData: {
           name: orgData?.name, nameEn: orgData?.nameEn,
           taxNumber: orgData?.taxNumber, commercialReg: orgData?.commercialReg,
+          licenseNumber: orgData?.licenseNumber,
           address: orgData?.address, phone: orgData?.phone,
           iban: orgData?.iban,
         },
@@ -160,6 +164,7 @@ export default function InvoiceForm() {
         items: itemsData,
         subtotal, discount: discountVal, discountType, taxableBase,
         vat, total, notes, status,
+        supplyDate: isInternal ? null : supplyDate,
       }
 
       if (isEdit) {
@@ -170,7 +175,7 @@ export default function InvoiceForm() {
       navigate('/invoices')
     } catch (err) {
       console.error(err)
-      alert('حدث خطأ أثناء الحفظ')
+      alert(err.message || 'حدث خطأ أثناء الحفظ')
     } finally {
       setLoading(false)
     }
@@ -274,14 +279,23 @@ export default function InvoiceForm() {
               </div>
             )}
           </div>
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">الحالة</label>
-            <select value={status} onChange={e => setStatus(e.target.value)}
-              className="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
-              <option value="issued">صادرة</option>
-              <option value="draft">مسودة</option>
-              <option value="paid">مدفوعة</option>
-            </select>
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1">الحالة</label>
+              <select value={status} onChange={e => setStatus(e.target.value)}
+                className="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <option value="issued">صادرة</option>
+                <option value="draft">مسودة (بلا رقم حتى الإصدار)</option>
+                <option value="paid">مدفوعة</option>
+              </select>
+            </div>
+            {!isInternal && (
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">تاريخ التوريد</label>
+                <input type="date" value={supplyDate} onChange={e => setSupplyDate(e.target.value)}
+                  className="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              </div>
+            )}
           </div>
         </div>
 
