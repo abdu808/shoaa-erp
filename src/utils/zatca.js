@@ -30,11 +30,31 @@ export function formatDate(date) {
   const greg = new Intl.DateTimeFormat('en-GB', {
     year: 'numeric', month: '2-digit', day: '2-digit',
   }).format(d)
-  const hijri = new Intl.DateTimeFormat('ar-SA-u-ca-islamic', {
+  return `${greg} م — ${formatHijri(d)}`
+}
+
+// Gregorian only, dd/mm/yyyy
+export function formatGregorian(date) {
+  if (!date) return ''
+  const d = date.toDate ? date.toDate() : new Date(date)
+  return new Intl.DateTimeFormat('en-GB', {
+    year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(d)
+}
+
+// Hijri (Umm al-Qura) with Western digits, so both dates read the same way
+export function formatHijri(date) {
+  if (!date) return ''
+  const d = date.toDate ? date.toDate() : new Date(date)
+  return new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-latn', {
     year: 'numeric', month: 'long', day: 'numeric',
   }).format(d)
-  return `${greg} م — ${hijri}`
 }
+
+// Drafts carry a throwaway DRAFT-… reference until they are issued
+export const isDraftRef = (n) => typeof n === 'string' && n.startsWith('DRAFT-')
+export const displayNumber = (inv) =>
+  isDraftRef(inv?.invoiceNumber) ? 'مسودة — بلا رقم' : (inv?.invoiceNumber || '')
 
 export function generateInvoiceNumber(orgPrefix, count) {
   return `${orgPrefix}-${String(count).padStart(5, '0')}`

@@ -5,7 +5,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import Layout from '../../components/layout/Layout'
 import PageHeader from '../../components/ui/PageHeader'
 import { FileText, Plus, Eye, Trash2, Search, Pencil, Copy } from 'lucide-react'
-import { formatCurrency, formatDate } from '../../utils/zatca'
+import { formatCurrency, formatDate, displayNumber, isDraftRef } from '../../utils/zatca'
 
 const statusColors = {
   draft: 'bg-slate-100 text-slate-600',
@@ -31,13 +31,17 @@ export default function Invoices() {
   useEffect(() => { fetchInvoices() }, [userData])
 
   const handleDelete = async (inv) => {
-    if (inv.status === 'draft') {
-      if (!confirm('حذف هذه المسودة نهائيًا؟')) return
-      await api.deleteInvoice(inv.id)
-    } else {
-      if (inv.status === 'cancelled') return
-      if (!confirm('لا يمكن حذف فاتورة صادرة نظاميًا. سيتم إلغاؤها مع بقاء سجلها وتسلسلها. متابعة؟')) return
-      await api.cancelInvoice(inv.id)
+    try {
+      if (inv.status === 'draft') {
+        if (!confirm('حذف هذه المسودة نهائيًا؟')) return
+        await api.deleteInvoice(inv.id)
+      } else {
+        if (inv.status === 'cancelled') return
+        if (!confirm('لا يمكن حذف فاتورة صادرة نظاميًا. سيتم إلغاؤها مع بقاء سجلها وتسلسلها. متابعة؟')) return
+        await api.cancelInvoice(inv.id)
+      }
+    } catch (err) {
+      alert(err.message || 'تعذّر تنفيذ العملية')
     }
     fetchInvoices()
   }
@@ -92,7 +96,7 @@ export default function Invoices() {
               {filtered.map(inv => (
                 <tr key={inv.id} className="hover:bg-slate-50 transition-colors">
                   <td className="px-6 py-4">
-                    <span className="font-mono font-medium text-slate-800">{inv.invoiceNumber}</span>
+                    <span className={isDraftRef(inv.invoiceNumber) ? 'text-slate-400' : 'font-mono font-medium text-slate-800'}>{displayNumber(inv)}</span>
                     {inv.docType === 'internal' && (
                       <span className="mr-2 px-2 py-0.5 rounded-full text-[10px] font-medium bg-amber-100 text-amber-700">داخلي</span>
                     )}

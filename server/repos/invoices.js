@@ -18,6 +18,27 @@ function serialize(fn) {
   return run
 }
 
+
+export const isDraftRef = (n) => typeof n === 'string' && n.startsWith('DRAFT-')
+const draftRef = () =>
+  `DRAFT-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`.toUpperCase()
+
+// Next number in the org's sequence for this document type. Must run inside
+// the serialized transaction.
+async function nextNumber(tx, org, docType) {
+  const { field, suffix } = COUNTER_MAP[docType] || COUNTER_MAP.tax
+  let counter = await tx.counter.findUnique({ where: { orgId: org.id } })
+  if (!counter) counter = await tx.counter.create({ data: { orgId: org.id } })
+  const startNum = (docType || 'tax') === 'tax'
+    ? Math.max(1, parseInt(org.invoiceStart, 10) || 1)
+    : 1
+  const prev = counter[field] || 0
+  const count = prev > 0 ? prev + 1 : startNum
+  const prefix = org.invoicePrefix || 'INV'
+  await tx.counter.update({ where: { orgId: org.id }, data: { [field]: count } })
+  return `${prefix}${suffix}-${String(count).padStart(5, '0')}`
+}
+
 export const invoicesRepo = {
   list: ({ orgId, limit = 200 } = {}) =>
     prisma.invoice.findMany({
@@ -31,31 +52,38 @@ export const invoicesRepo = {
   // Atomic, gap-free numbering + insert in ONE transaction.
   // DB-agnostic: uses Prisma interactive transaction (no raw SQLite).
   // UNIQUE(orgId, invoiceNumber) is the hard safety net against dupes.
+  //
+  // A draft does NOT take a number from the sequence: it gets a throwaway
+  // DRAFT-… reference and is numbered only when it is issued (issueDraft).
+  // Otherwise deleting a draft would leave a hole in the tax sequence.
   createWithNumber: async ({ org, payload }) => {
-    const { field, suffix } = COUNTER_MAP[payload.docType] || COUNTER_MAP.tax
+    if (payload.status === 'draft') {
+      return prisma.invoice.create({
+        data: { ...payload, invoiceNumber: draftRef() },
+      })
+    }
     return serialize(() => prisma.$transaction(async (tx) => {
-      let counter = await tx.counter.findUnique({ where: { orgId: org.id } })
-      if (!counter) {
-        counter = await tx.counter.create({ data: { orgId: org.id } })
-      }
-      const startNum =
-        payload.docType === 'tax'
-          ? Math.max(1, parseInt(org.invoiceStart, 10) || 1)
-          : 1
-      const prev = counter[field] || 0
-      const count = prev > 0 ? prev + 1 : startNum
-      const prefix = org.invoicePrefix || 'INV'
-      const invoiceNumber = `${prefix}${suffix}-${String(count).padStart(5, '0')}`
-
-      await tx.counter.update({
-        where: { orgId: org.id },
-        data: { [field]: count },
-      })
-      return tx.invoice.create({
-        data: { ...payload, invoiceNumber },
-      })
+      const invoiceNumber = await nextNumber(tx, org, payload.docType)
+      return tx.invoice.create({ data: { ...payload, invoiceNumber } })
     }))
   },
+
+  // Turn a draft into an issued document: assign its real number now and
+  // stamp the issue time (the date printed on the invoice and in the QR).
+  issueDraft: async ({ org, id, data }) =>
+    serialize(() => prisma.$transaction(async (tx) => {
+      const inv = await tx.invoice.findUnique({ where: { id } })
+      if (!inv) throw new Error('غير موجود')
+      if (inv.status !== 'draft') throw new Error('المستند ليس مسودة')
+      // Drafts created before this change already hold a real number: keep it.
+      const invoiceNumber = isDraftRef(inv.invoiceNumber)
+        ? await nextNumber(tx, org, data.docType ?? inv.docType)
+        : inv.invoiceNumber
+      return tx.invoice.update({
+        where: { id },
+        data: { ...data, invoiceNumber, createdAt: new Date() },
+      })
+    })),
 
   update: (id, data) => prisma.invoice.update({ where: { id }, data }),
   remove: (id) => prisma.invoice.delete({ where: { id } }),

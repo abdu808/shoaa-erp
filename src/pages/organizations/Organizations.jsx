@@ -18,7 +18,11 @@ export default function Organizations() {
 
   const handleDelete = async (id) => {
     if (!confirm('هل أنت متأكد من حذف هذه المؤسسة؟')) return
-    await api.deleteOrg(id)
+    try {
+      await api.deleteOrg(id)
+    } catch (err) {
+      alert(err.message || 'تعذّر الحذف')
+    }
     fetchOrgs()
   }
 

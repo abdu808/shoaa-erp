@@ -12,7 +12,7 @@ export default function OrganizationForm() {
   const navigate = useNavigate()
   const [loading, setLoading] = useState(false)
   const [form, setForm] = useState({
-    name: '', nameEn: '', taxNumber: '', commercialReg: '',
+    name: '', nameEn: '', taxNumber: '', commercialReg: '', licenseNumber: '',
     address: '', phone: '', email: '', iban: '', invoicePrefix: '',
     invoiceStart: '1', logo: '', active: true,
   })
@@ -37,15 +37,15 @@ export default function OrganizationForm() {
       await api.saveOrg(isEdit ? id : null, form)
       navigate('/organizations')
     } catch (err) {
-      alert('حدث خطأ، حاول مرة أخرى')
+      alert(err.message || 'حدث خطأ، حاول مرة أخرى')
     } finally {
       setLoading(false)
     }
   }
 
-  const f = (label, name, type = 'text', placeholder = '') => (
+  const f = (label, name, type = 'text', placeholder = '', disabled = false) => (
     <Field label={label} name={name} type={type} placeholder={placeholder}
-      value={form[name]} onChange={handleChange} />
+      value={form[name]} onChange={handleChange} disabled={disabled} />
   )
 
   const handleLogo = (e) => {
@@ -85,15 +85,20 @@ export default function OrganizationForm() {
             {f('رقم الهاتف', 'phone', 'text', '0500000000')}
             {f('البريد الإلكتروني', 'email', 'email', 'info@example.com')}
           </div>
-          {f('العنوان', 'address', 'text', 'الرياض، المملكة العربية السعودية')}
+          <div className="grid grid-cols-2 gap-4">
+            {f('رقم الترخيص (اختياري)', 'licenseNumber', 'text', 'ترخيص الجهة المشرفة')}
+            {f('العنوان', 'address', 'text', 'الرياض، المملكة العربية السعودية')}
+          </div>
           <div className="grid grid-cols-2 gap-4">
             {f('IBAN', 'iban', 'text', 'SA0000000000000000000000')}
             {f('بادئة رقم الفاتورة', 'invoicePrefix', 'text', 'INV')}
           </div>
           <div>
-            {f('رقم بداية الفواتير', 'invoiceStart', 'number', '1')}
+            {f('رقم بداية الفواتير', 'invoiceStart', 'number', '1', !!form.invoiceStartLocked)}
             <p className="text-xs text-slate-400 mt-1">
-              أول فاتورة ستبدأ من هذا الرقم (مثلاً 501 لمتابعة التسلسل من نظام سابق). لا يمكن تغييره بعد إصدار أول فاتورة.
+              {form.invoiceStartLocked
+                ? 'مقفل: صدرت فواتير لهذه المؤسسة، والتسلسل يكمل من آخر رقم صادر.'
+                : 'أول فاتورة ستبدأ من هذا الرقم (مثلاً 501 لمتابعة التسلسل من نظام سابق). لا يمكن تغييره بعد إصدار أول فاتورة.'}
             </p>
           </div>
 
