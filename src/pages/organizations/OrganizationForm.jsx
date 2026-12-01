@@ -55,13 +55,16 @@ export default function OrganizationForm() {
     reader.onload = (ev) => {
       const img = new Image()
       img.onload = () => {
-        const max = 300
+        const max = 600  // enough for a sharp print at the invoice's logo size
         const scale = Math.min(1, max / Math.max(img.width, img.height))
         const canvas = document.createElement('canvas')
         canvas.width = img.width * scale
         canvas.height = img.height * scale
-        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height)
-        setForm(p => ({ ...p, logo: canvas.toDataURL('image/jpeg', 0.8) }))
+        const ctx = canvas.getContext('2d')
+        ctx.fillStyle = '#fff'
+        ctx.fillRect(0, 0, canvas.width, canvas.height)
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+        setForm(p => ({ ...p, logo: canvas.toDataURL('image/jpeg', 0.85) }))
       }
       img.src = ev.target.result
     }
