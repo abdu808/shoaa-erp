@@ -4,7 +4,9 @@
 // Mirrors the formulas in src/pages/invoices/InvoiceForm.jsx.
 
 const VAT_RATE = 0.15
-const TAX_CATS = new Set(['standard', 'zero', 'exempt'])
+const TAX_CATS = new Set(['standard', 'zero', 'exempt', 'oos'])
+// Document types that never carry VAT
+const NO_VAT_DOCS = new Set(['internal', 'oos'])
 
 export const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100
 
@@ -12,7 +14,10 @@ export function computeTotals({ items = [], discount = 0, discountType = 'value'
   const cleanItems = (Array.isArray(items) ? items : []).map((it) => {
     const quantity = Number(it?.quantity) || 0
     const unitPrice = round2(Number(it?.unitPrice) || 0)
-    const taxCat = TAX_CATS.has(it?.taxCat) ? it.taxCat : 'standard'
+    // Every line of an out-of-scope invoice is out of scope; the category is
+    // not available on other documents.
+    const picked = TAX_CATS.has(it?.taxCat) && it.taxCat !== 'oos' ? it.taxCat : 'standard'
+    const taxCat = docType === 'oos' ? 'oos' : picked
     return {
       description: String(it?.description ?? ''),
       quantity,
@@ -33,7 +38,7 @@ export function computeTotals({ items = [], discount = 0, discountType = 'value'
   const ratio = subtotal > 0 ? discountVal / subtotal : 0
   const taxableStandard = round2(standardBase * (1 - ratio))
   const taxableBase = round2(subtotal - discountVal)
-  const vat = docType === 'internal' ? 0 : round2(taxableStandard * VAT_RATE)
+  const vat = NO_VAT_DOCS.has(docType) ? 0 : round2(taxableStandard * VAT_RATE)
   const total = round2(taxableBase + vat)
 
   return {

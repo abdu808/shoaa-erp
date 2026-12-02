@@ -121,13 +121,17 @@ export default function InvoiceDetail() {
   const client = invoice.clientData || {}
   const isInternal = invoice.docType === 'internal'
   const isNote = invoice.docType === 'credit' || invoice.docType === 'debit'
+  const isOos = invoice.docType === 'oos'
+  const noVat = isInternal || isOos
   const docTitle =
     invoice.docType === 'internal' ? 'مستند داخلي'
+    : invoice.docType === 'oos' ? 'فاتورة'
     : invoice.docType === 'credit' ? 'إشعار دائن ضريبي'
     : invoice.docType === 'debit' ? 'إشعار مدين ضريبي'
     : (invoice.invoiceType === 'standard' ? 'فاتورة ضريبية' : 'فاتورة ضريبية مبسطة')
   const headerColor =
     invoice.docType === 'internal' ? 'bg-amber-600'
+    : invoice.docType === 'oos' ? 'bg-teal-700'
     : invoice.docType === 'credit' ? 'bg-rose-600'
     : invoice.docType === 'debit' ? 'bg-violet-600'
     : 'bg-blue-600'
@@ -245,8 +249,8 @@ export default function InvoiceDetail() {
               <th className="px-3 py-3 text-right w-full">الوصف</th>
               <th className="px-2 py-3 text-center">الكمية</th>
               <th className="px-2 py-3 text-center">سعر الوحدة<br /><span className="text-[10px] font-normal opacity-80">ر.س</span></th>
-              {!isInternal && <th className="px-2 py-3 text-center">نسبة<br />الضريبة</th>}
-              <th className="px-3 py-3 text-left rounded-l-lg">{isInternal ? 'المبلغ' : <>المبلغ قبل<br />الضريبة</>}<br /><span className="text-[10px] font-normal opacity-80">ر.س</span></th>
+              {!noVat && <th className="px-2 py-3 text-center">نسبة<br />الضريبة</th>}
+              <th className="px-3 py-3 text-left rounded-l-lg">{noVat ? 'المبلغ' : <>المبلغ قبل<br />الضريبة</>}<br /><span className="text-[10px] font-normal opacity-80">ر.س</span></th>
             </tr>
           </thead>
           <tbody>
@@ -258,7 +262,7 @@ export default function InvoiceDetail() {
                 <td className="px-3 py-3 text-slate-700 leading-relaxed align-top">{item.description}</td>
                 <td className="px-2 py-3 text-center text-slate-600 align-top">{item.quantity}</td>
                 <td className="px-2 py-3 text-center text-slate-600 whitespace-nowrap align-top">{formatNumber(item.unitPrice)}</td>
-                {!isInternal && <td className="px-2 py-3 text-center text-slate-600 whitespace-nowrap align-top">{catLabels[item.taxCat || 'standard']}</td>}
+                {!noVat && <td className="px-2 py-3 text-center text-slate-600 whitespace-nowrap align-top">{catLabels[item.taxCat || 'standard']}</td>}
                 <td className="px-3 py-3 text-left font-medium text-slate-800 whitespace-nowrap align-top">{formatNumber(item.total)}</td>
               </tr>
             )})}
@@ -266,7 +270,7 @@ export default function InvoiceDetail() {
         </table>
 
         {/* Totals + QR */}
-        <div className="keep-together flex justify-between items-end">
+        <div className={`keep-together flex items-end ${qrDataUrl ? 'justify-between' : 'justify-end'}`}>
           {qrDataUrl && (
             <div className="text-center">
               <img src={qrDataUrl} alt="QR Code" className="w-28 h-28" />
@@ -275,7 +279,7 @@ export default function InvoiceDetail() {
           )}
           <div className="space-y-2 min-w-80">
             <div className="flex justify-between text-sm text-slate-600 pb-2">
-              <span>المجموع قبل الضريبة</span>
+              <span>{noVat ? 'المجموع' : 'المجموع قبل الضريبة'}</span>
               <span>{formatCurrency(invoice.subtotal)}</span>
             </div>
             {invoice.discount > 0 && (
@@ -290,14 +294,20 @@ export default function InvoiceDetail() {
                 </div>
               </>
             )}
-            {!isInternal && (
+            {!noVat && (
               <div className="flex justify-between text-sm text-slate-600 pb-2">
                 <span>ضريبة القيمة المضافة (15%)</span>
                 <span>{formatCurrency(invoice.vat)}</span>
               </div>
             )}
+            {isOos && (
+              <div className="flex justify-between text-sm text-slate-600 pb-2">
+                <span>ضريبة القيمة المضافة</span>
+                <span>{formatCurrency(0)}</span>
+              </div>
+            )}
             <div className="flex justify-between gap-6 font-bold text-lg text-slate-800 border-t-2 border-slate-200 pt-2 whitespace-nowrap">
-              <span>{isInternal ? 'الإجمالي' : 'الإجمالي شامل الضريبة'}</span>
+              <span>{noVat ? 'الإجمالي' : 'الإجمالي شامل الضريبة'}</span>
               <span>{formatCurrency(invoice.total)}</span>
             </div>
             <div className="bg-slate-50 rounded-lg p-2 mt-1 text-xs text-slate-600 text-center">
@@ -322,6 +332,8 @@ export default function InvoiceDetail() {
         <div className="border-t border-slate-100 mt-6 pt-4 text-center text-xs text-slate-400 space-y-1 print:mt-3 print:pt-2">
           {isInternal ? (
             <p>مستند داخلي بين فروع نفس المنشأة (نفس الرقم الضريبي) — غير خاضع لضريبة القيمة المضافة ولا يُرفع لهيئة الزكاة</p>
+          ) : isOos ? (
+            <p>فاتورة صادرة إلكترونيًا</p>
           ) : isNote ? (
             <p>{docTitle} مرتبط بالفاتورة رقم ({invoice.refInvoice})</p>
           ) : (

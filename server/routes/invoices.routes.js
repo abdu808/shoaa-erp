@@ -3,7 +3,7 @@ import { orgsRepo } from '../repos/organizations.js'
 import { requireAuth, scopeOrgId, assertOwns, isSuper } from '../auth.js'
 import { computeTotals } from '../totals.js'
 
-const DOC_TYPES = new Set(['tax', 'internal', 'credit', 'debit'])
+const DOC_TYPES = new Set(['tax', 'internal', 'credit', 'debit', 'oos'])
 const cleanDocType = (t) => (DOC_TYPES.has(t) ? t : 'tax')
 const cleanDate = (d) => (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : null)
 

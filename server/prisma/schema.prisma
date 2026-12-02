@@ -93,4 +93,5 @@ model Counter {
   internalCount Int    @default(0)
   creditCount   Int    @default(0)
   debitCount    Int    @default(0)
+  oosCount      Int    @default(0)  // invoices outside the scope of VAT
 }

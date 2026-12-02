@@ -103,6 +103,8 @@ export default function InvoiceForm() {
 
   const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100
   const isInternal = docType === 'internal'
+  const isOos = docType === 'oos'
+  const noVat = isInternal || isOos
   const isNote = docType === 'credit' || docType === 'debit'
   const num = (v) => Number(toEnglishDigits(v)) || 0
   const lineTotal = (it) => round2(num(it.quantity) * num(it.unitPrice))
@@ -118,7 +120,7 @@ export default function InvoiceForm() {
   const discountRatio = subtotal > 0 ? discountVal / subtotal : 0
   const taxableStandard = round2(standardBase * (1 - discountRatio))
   const taxableBase = round2(subtotal - discountVal)
-  const vat = isInternal ? 0 : round2(taxableStandard * 0.15)
+  const vat = noVat ? 0 : round2(taxableStandard * 0.15)
   const total = round2(taxableBase + vat)
 
   const handleSubmit = async (e) => {
@@ -150,7 +152,7 @@ export default function InvoiceForm() {
         orgName: orgData?.name,
         docType,
         refInvoice: isNote ? refInvoice.trim() : null,
-        invoiceType: isInternal
+        invoiceType: noVat
           ? null
           : (clientData?.vatNumber ? 'standard' : 'simplified'),
         orgData: {
@@ -191,9 +193,10 @@ export default function InvoiceForm() {
         <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 space-y-4">
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-2">نوع المستند *</label>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
               {[
                 { v: 'tax', t: 'فاتورة ضريبية', d: 'عميل خارجي · 15% · QR', on: 'border-blue-500 bg-blue-50' },
+                { v: 'oos', t: 'فاتورة بلا ضريبة', d: 'ضريبة 0 · جهة تابعة · QR', on: 'border-teal-500 bg-teal-50' },
                 { v: 'internal', t: 'مستند داخلي', d: 'بين الفروع · بدون ضريبة', on: 'border-amber-500 bg-amber-50' },
                 { v: 'credit', t: 'إشعار دائن', d: 'مرتجع / تخفيض', on: 'border-rose-500 bg-rose-50' },
                 { v: 'debit', t: 'إشعار مدين', d: 'رسوم إضافية', on: 'border-violet-500 bg-violet-50' },
@@ -351,11 +354,13 @@ export default function InvoiceForm() {
                 />
                 <select
                   className="col-span-3 border border-slate-200 rounded-lg px-2 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-slate-50 disabled:text-slate-400"
-                  value={item.taxCat || 'standard'} disabled={isInternal}
+                  value={isOos ? 'oos' : (item.taxCat || 'standard')} disabled={noVat}
                   onChange={e => updateItem(i, 'taxCat', e.target.value)}>
-                  {Object.entries(TAX_CATS).map(([k, v]) => (
-                    <option key={k} value={k}>{v.label}</option>
-                  ))}
+                  {isOos
+                    ? <option value="oos">بلا ضريبة</option>
+                    : Object.entries(TAX_CATS).map(([k, v]) => (
+                      <option key={k} value={k}>{v.label}</option>
+                    ))}
                 </select>
                 <button type="button" onClick={() => setItems(p => p.filter((_, idx) => idx !== i))}
                   disabled={items.length === 1}
@@ -402,10 +407,15 @@ export default function InvoiceForm() {
                   <span>{formatCurrency(taxableBase)}</span>
                 </div>
               )}
-              {!isInternal && (
+              {!noVat && (
                 <div className="flex justify-between text-sm text-slate-600">
                   <span>ضريبة القيمة المضافة (15%)</span>
                   <span>{formatCurrency(vat)}</span>
+                </div>
+              )}
+              {isOos && (
+                <div className="text-xs text-teal-700 bg-teal-50 rounded-lg p-2">
+                  فاتورة بلا ضريبة — لا تُحتسب عليها ضريبة القيمة المضافة ولا تدخل في التقارير الضريبية
                 </div>
               )}
               {isInternal && (
@@ -433,7 +443,7 @@ export default function InvoiceForm() {
           <button type="submit" disabled={loading}
             className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 rounded-xl transition-all disabled:opacity-60">
             {loading ? 'جاري الحفظ...' : `إصدار ${
-              { tax: 'الفاتورة الضريبية', internal: 'المستند الداخلي', credit: 'الإشعار الدائن', debit: 'الإشعار المدين' }[docType]
+              { tax: 'الفاتورة الضريبية', oos: 'الفاتورة', internal: 'المستند الداخلي', credit: 'الإشعار الدائن', debit: 'الإشعار المدين' }[docType]
             }`}
           </button>
           <button type="button" onClick={() => navigate('/invoices')}
