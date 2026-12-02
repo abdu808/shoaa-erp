@@ -319,21 +319,6 @@ export default function InvoiceDetail() {
           </div>
         )}
 
-        {/* Signature + stamp: room for a handwritten signature and a round stamp */}
-        <div className="keep-together grid grid-cols-2 gap-10 mt-8 text-sm text-slate-500 print:mt-4">
-          <div>
-            <p>المسؤول</p>
-            <p className="text-slate-700 mt-1 h-5">{invoice.createdBy?.name || ''}</p>
-            <div className="h-[4.75rem]"></div>
-            <div className="border-t border-slate-300 pt-1 text-xs text-slate-400">التوقيع</div>
-          </div>
-          <div>
-            <p>الختم</p>
-            <div className="h-24 mt-1 rounded-xl border border-dashed border-slate-200"></div>
-            <div className="pt-1 text-xs text-slate-400">ختم الجهة</div>
-          </div>
-        </div>
-
         <div className="border-t border-slate-100 mt-6 pt-4 text-center text-xs text-slate-400 space-y-1 print:mt-3 print:pt-2">
           {isInternal ? (
             <p>مستند داخلي بين فروع نفس المنشأة (نفس الرقم الضريبي) — غير خاضع لضريبة القيمة المضافة ولا يُرفع لهيئة الزكاة</p>
