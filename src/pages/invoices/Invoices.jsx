@@ -97,6 +97,9 @@ export default function Invoices() {
                 <tr key={inv.id} className="hover:bg-slate-50 transition-colors">
                   <td className="px-6 py-4">
                     <span className={isDraftRef(inv.invoiceNumber) ? 'text-slate-400' : 'font-mono font-medium text-slate-800'}>{displayNumber(inv)}</span>
+                    {inv.docType === 'oos' && (
+                      <span className="mr-2 px-2 py-0.5 rounded-full text-[10px] font-medium bg-teal-100 text-teal-700">بلا ضريبة</span>
+                    )}
                     {inv.docType === 'internal' && (
                       <span className="mr-2 px-2 py-0.5 rounded-full text-[10px] font-medium bg-amber-100 text-amber-700">داخلي</span>
                     )}

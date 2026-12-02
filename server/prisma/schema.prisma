@@ -76,6 +76,7 @@ model Invoice {
   total         Float    @default(0)
   notes         String?
   supplyDate    String?  // تاريخ التوريد YYYY-MM-DD
+  oosReason     String?  // سبب عدم الخضوع (فاتورة خارج نطاق الضريبة)
   status        String   @default("issued") // draft|issued|partial|paid|cancelled
   payments      Json     @default("[]") // [{amount,date,method,note,by}]
   createdBy     Json?
@@ -93,4 +94,5 @@ model Counter {
   internalCount Int    @default(0)
   creditCount   Int    @default(0)
   debitCount    Int    @default(0)
+  oosCount      Int    @default(0)  // invoices outside the scope of VAT
 }

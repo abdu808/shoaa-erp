@@ -5,6 +5,9 @@ const COUNTER_MAP = {
   internal: { field: 'internalCount', suffix: '-D' },
   credit: { field: 'creditCount', suffix: '-CN' },
   debit: { field: 'debitCount', suffix: '-DN' },
+  // Invoice outside the scope of VAT: its own sequence, so the tax-invoice
+  // sequence holds tax invoices only.
+  oos: { field: 'oosCount', suffix: '-NV' },
 }
 
 // In-process serialization for the numbering transaction. One Node process

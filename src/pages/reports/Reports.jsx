@@ -35,7 +35,8 @@ export default function Reports() {
 
   const inRange = invoices.filter(inv => {
     if (inv.status === 'cancelled' || inv.status === 'draft') return false
-    if (inv.docType === 'internal') return false
+    // the VAT report covers taxable documents only
+    if (inv.docType === 'internal' || inv.docType === 'oos') return false
     if (orgFilter && inv.orgId !== orgFilter) return false
     const d = inv.createdAt?.toDate ? inv.createdAt.toDate() : new Date(inv.createdAt)
     const ds = d.toISOString().slice(0, 10)
