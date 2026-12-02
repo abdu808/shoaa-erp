@@ -36,7 +36,12 @@ async function nextNumber(tx, org, docType) {
     ? Math.max(1, parseInt(org.invoiceStart, 10) || 1)
     : 1
   const prev = counter[field] || 0
-  const count = prev > 0 ? prev + 1 : startNum
+  // The no-VAT sequence is not a tax sequence, so its floor may be raised at
+  // any time: the next number is never below org.oosStart and never reuses
+  // or goes back over a number already issued.
+  const count = docType === 'oos'
+    ? Math.max(prev + 1, parseInt(org.oosStart, 10) || 1)
+    : (prev > 0 ? prev + 1 : startNum)
   const prefix = org.invoicePrefix || 'INV'
   await tx.counter.update({ where: { orgId: org.id }, data: { [field]: count } })
   return `${prefix}${suffix}-${String(count).padStart(5, '0')}`
