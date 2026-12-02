@@ -28,7 +28,7 @@ export default function InvoiceDetail() {
             .then(o => { if (o) { setOrgLogo(o.logo || ''); setOrgLicense(o.licenseNumber || ''); setOrgCR(o.commercialReg || '') } })
             .catch(() => {})
         }
-        if (data.docType !== 'internal' && data.docType !== 'oos') {
+        if (data.docType !== 'internal') {
           const issuedAt = data.createdAt?.toDate
             ? data.createdAt.toDate()
             : (data.createdAt ? new Date(data.createdAt) : new Date())
@@ -249,20 +249,20 @@ export default function InvoiceDetail() {
               <th className="px-3 py-3 text-right w-full">الوصف</th>
               <th className="px-2 py-3 text-center">الكمية</th>
               <th className="px-2 py-3 text-center">سعر الوحدة<br /><span className="text-[10px] font-normal opacity-80">ر.س</span></th>
-              {!isInternal && <th className="px-2 py-3 text-center">نسبة<br />الضريبة</th>}
+              {!noVat && <th className="px-2 py-3 text-center">نسبة<br />الضريبة</th>}
               <th className="px-3 py-3 text-left rounded-l-lg">{noVat ? 'المبلغ' : <>المبلغ قبل<br />الضريبة</>}<br /><span className="text-[10px] font-normal opacity-80">ر.س</span></th>
             </tr>
           </thead>
           <tbody>
             {invoice.items?.map((item, i) => {
-              const catLabels = { standard: '15%', zero: 'صفري', exempt: 'معفى', oos: 'خارج النطاق' }
+              const catLabels = { standard: '15%', zero: 'صفري', exempt: 'معفى' }
               return (
               <tr key={i} className={i % 2 === 0 ? 'bg-white' : 'bg-slate-50'}>
                 <td className="px-3 py-3 text-slate-500 align-top">{i + 1}</td>
                 <td className="px-3 py-3 text-slate-700 leading-relaxed align-top">{item.description}</td>
                 <td className="px-2 py-3 text-center text-slate-600 align-top">{item.quantity}</td>
                 <td className="px-2 py-3 text-center text-slate-600 whitespace-nowrap align-top">{formatNumber(item.unitPrice)}</td>
-                {!isInternal && <td className="px-2 py-3 text-center text-slate-600 whitespace-nowrap align-top">{isOos ? catLabels.oos : catLabels[item.taxCat || 'standard']}</td>}
+                {!noVat && <td className="px-2 py-3 text-center text-slate-600 whitespace-nowrap align-top">{catLabels[item.taxCat || 'standard']}</td>}
                 <td className="px-3 py-3 text-left font-medium text-slate-800 whitespace-nowrap align-top">{formatNumber(item.total)}</td>
               </tr>
             )})}
@@ -303,7 +303,7 @@ export default function InvoiceDetail() {
             {isOos && (
               <div className="flex justify-between text-sm text-slate-600 pb-2">
                 <span>ضريبة القيمة المضافة</span>
-                <span>خارج النطاق</span>
+                <span>{formatCurrency(0)}</span>
               </div>
             )}
             <div className="flex justify-between gap-6 font-bold text-lg text-slate-800 border-t-2 border-slate-200 pt-2 whitespace-nowrap">
@@ -322,13 +322,6 @@ export default function InvoiceDetail() {
           </div>
         </div>
 
-        {isOos && (
-          <div className="keep-together border-t border-slate-100 mt-6 pt-4">
-            <p className="text-xs text-slate-400 mb-1">سبب عدم الخضوع للضريبة</p>
-            <p className="text-sm text-slate-600">{invoice.oosReason}</p>
-          </div>
-        )}
-
         {invoice.notes && (
           <div className="border-t border-slate-100 mt-6 pt-4">
             <p className="text-xs text-slate-400 mb-1">ملاحظات</p>
@@ -340,7 +333,7 @@ export default function InvoiceDetail() {
           {isInternal ? (
             <p>مستند داخلي بين فروع نفس المنشأة (نفس الرقم الضريبي) — غير خاضع لضريبة القيمة المضافة ولا يُرفع لهيئة الزكاة</p>
           ) : isOos ? (
-            <p>فاتورة غير خاضعة لضريبة القيمة المضافة — خارج نطاق الضريبة</p>
+            <p>فاتورة صادرة إلكترونيًا</p>
           ) : isNote ? (
             <p>{docTitle} مرتبط بالفاتورة رقم ({invoice.refInvoice})</p>
           ) : (

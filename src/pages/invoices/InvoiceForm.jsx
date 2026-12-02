@@ -32,8 +32,6 @@ export default function InvoiceForm() {
   const today = () => new Date().toLocaleDateString('en-CA') // YYYY-MM-DD, local
   const [supplyDate, setSupplyDate] = useState(today())
   const [issueDate, setIssueDate] = useState(today())
-  const DEFAULT_OOS_REASON = 'معاملة بين الجهة ومنشأة تابعة لها تحت رقم ضريبي واحد، وهي خارج نطاق ضريبة القيمة المضافة'
-  const [oosReason, setOosReason] = useState(DEFAULT_OOS_REASON)
   const canSetIssueDate = userData?.role === 'superadmin'
   const [status, setStatus] = useState('issued')
   const [docType, setDocType] = useState('tax')
@@ -70,7 +68,6 @@ export default function InvoiceForm() {
       setSelectedOrg(d.orgId || '')
       setNotes(d.notes || '')
       setSupplyDate(d.supplyDate || today())
-      if (d.oosReason) setOosReason(d.oosReason)
       setStatus(d.status || 'draft')
       setDiscount(d.discount || 0)
       setDiscountType(d.discountType || 'value')
@@ -172,7 +169,6 @@ export default function InvoiceForm() {
         subtotal, discount: discountVal, discountType, taxableBase,
         vat, total, notes, status,
         supplyDate: isInternal ? null : supplyDate,
-        oosReason: isOos ? oosReason : null,
         issueDate: canSetIssueDate && status !== 'draft' ? issueDate : undefined,
       }
 
@@ -200,7 +196,7 @@ export default function InvoiceForm() {
             <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
               {[
                 { v: 'tax', t: 'فاتورة ضريبية', d: 'عميل خارجي · 15% · QR', on: 'border-blue-500 bg-blue-50' },
-                { v: 'oos', t: 'فاتورة بلا ضريبة', d: 'خارج نطاق الضريبة · جهة تابعة', on: 'border-teal-500 bg-teal-50' },
+                { v: 'oos', t: 'فاتورة بلا ضريبة', d: 'ضريبة 0 · جهة تابعة · QR', on: 'border-teal-500 bg-teal-50' },
                 { v: 'internal', t: 'مستند داخلي', d: 'بين الفروع · بدون ضريبة', on: 'border-amber-500 bg-amber-50' },
                 { v: 'credit', t: 'إشعار دائن', d: 'مرتجع / تخفيض', on: 'border-rose-500 bg-rose-50' },
                 { v: 'debit', t: 'إشعار مدين', d: 'رسوم إضافية', on: 'border-violet-500 bg-violet-50' },
@@ -361,7 +357,7 @@ export default function InvoiceForm() {
                   value={isOos ? 'oos' : (item.taxCat || 'standard')} disabled={noVat}
                   onChange={e => updateItem(i, 'taxCat', e.target.value)}>
                   {isOos
-                    ? <option value="oos">خارج النطاق</option>
+                    ? <option value="oos">بلا ضريبة</option>
                     : Object.entries(TAX_CATS).map(([k, v]) => (
                       <option key={k} value={k}>{v.label}</option>
                     ))}
@@ -419,7 +415,7 @@ export default function InvoiceForm() {
               )}
               {isOos && (
                 <div className="text-xs text-teal-700 bg-teal-50 rounded-lg p-2">
-                  فاتورة خارج نطاق ضريبة القيمة المضافة — لا تُحتسب عليها ضريبة ولا تدخل في التقارير الضريبية
+                  فاتورة بلا ضريبة — لا تُحتسب عليها ضريبة القيمة المضافة ولا تدخل في التقارير الضريبية
                 </div>
               )}
               {isInternal && (
@@ -434,17 +430,6 @@ export default function InvoiceForm() {
             </div>
           </div>
         </div>
-
-        {isOos && (
-          <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
-            <label className="block text-sm font-medium text-slate-700 mb-2">سبب عدم الخضوع للضريبة *</label>
-            <textarea value={oosReason} onChange={e => setOosReason(e.target.value)}
-              rows={2} required maxLength={300}
-              className="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
-            />
-            <p className="text-xs text-slate-400 mt-1">يُطبع على الفاتورة. هذا النوع للمعاملات التي لا تُعد توريدًا خاضعًا، وليس بديلًا عن الفاتورة الضريبية للعملاء الخارجيين.</p>
-          </div>
-        )}
 
         <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
           <label className="block text-sm font-medium text-slate-700 mb-2">ملاحظات</label>

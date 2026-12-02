@@ -4,9 +4,6 @@ import { requireAuth, scopeOrgId, assertOwns, isSuper } from '../auth.js'
 import { computeTotals } from '../totals.js'
 
 const DOC_TYPES = new Set(['tax', 'internal', 'credit', 'debit', 'oos'])
-const DEFAULT_OOS_REASON = 'معاملة بين الجهة ومنشأة تابعة لها تحت رقم ضريبي واحد، وهي خارج نطاق ضريبة القيمة المضافة'
-const oosReason = (docType, text) =>
-  docType === 'oos' ? (String(text || '').trim().slice(0, 300) || DEFAULT_OOS_REASON) : null
 const cleanDocType = (t) => (DOC_TYPES.has(t) ? t : 'tax')
 const cleanDate = (d) => (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : null)
 
@@ -102,7 +99,6 @@ export default async function invoicesRoutes(app) {
       ...money,
       notes: p.notes ?? null,
       supplyDate: cleanDate(p.supplyDate),
-      oosReason: oosReason(docType, p.oosReason),
       status,
       payments,
       createdBy: actor,
@@ -137,7 +133,6 @@ export default async function invoicesRoutes(app) {
       ...money,
       notes: p.notes ?? null,
       supplyDate: cleanDate(p.supplyDate),
-      oosReason: oosReason(docType, p.oosReason),
       status: 'draft',
       audit,
     }
