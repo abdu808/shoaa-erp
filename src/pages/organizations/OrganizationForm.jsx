@@ -14,7 +14,7 @@ export default function OrganizationForm() {
   const [form, setForm] = useState({
     name: '', nameEn: '', taxNumber: '', commercialReg: '', licenseNumber: '',
     address: '', phone: '', email: '', iban: '', invoicePrefix: '',
-    invoiceStart: '1', logo: '', active: true,
+    invoiceStart: '1', oosStart: '1', logo: '', active: true,
   })
 
   useEffect(() => {
@@ -102,6 +102,12 @@ export default function OrganizationForm() {
               {form.invoiceStartLocked
                 ? 'مقفل: صدرت فواتير لهذه المؤسسة، والتسلسل يكمل من آخر رقم صادر.'
                 : 'أول فاتورة ستبدأ من هذا الرقم (مثلاً 501 لمتابعة التسلسل من نظام سابق). لا يمكن تغييره بعد إصدار أول فاتورة.'}
+            </p>
+          </div>
+          <div>
+            {f('رقم بداية الفواتير بلا ضريبة', 'oosStart', 'number', '1')}
+            <p className="text-xs text-slate-400 mt-1">
+              الفاتورة بلا ضريبة التالية لن تأخذ رقمًا أقل من هذا. يمكن رفعه في أي وقت، ولا يُعاد استخدام رقم سبق إصداره.
             </p>
           </div>
 

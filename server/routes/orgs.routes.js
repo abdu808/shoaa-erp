@@ -50,10 +50,11 @@ export default async function orgsRoutes(app) {
 function sanitize(b = {}) {
   const allowed = [
     'name', 'nameEn', 'taxNumber', 'commercialReg', 'licenseNumber', 'address',
-    'phone', 'email', 'iban', 'invoicePrefix', 'invoiceStart', 'logo', 'active',
+    'phone', 'email', 'iban', 'invoicePrefix', 'invoiceStart', 'oosStart', 'logo', 'active',
   ]
   const out = {}
   for (const k of allowed) if (b[k] !== undefined) out[k] = b[k]
   if (out.invoiceStart !== undefined) out.invoiceStart = Math.max(1, parseInt(out.invoiceStart, 10) || 1)
+  if (out.oosStart !== undefined) out.oosStart = Math.min(99999, Math.max(1, parseInt(out.oosStart, 10) || 1))
   return out
 }

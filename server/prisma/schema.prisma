@@ -35,6 +35,7 @@ model Organization {
   iban          String?
   invoicePrefix String   @default("INV")
   invoiceStart  Int      @default(1)
+  oosStart      Int      @default(1)  // lowest next number for no-VAT invoices
   logo          String?  // base64 data URL
   active        Boolean  @default(true)
   createdAt     DateTime @default(now())
