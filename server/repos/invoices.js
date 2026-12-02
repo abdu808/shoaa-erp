@@ -119,4 +119,22 @@ export const invoicesRepo = {
         where: { id }, data: { payments, status, audit },
       })
     })),
+
+  // Correct the descriptive fields of a recorded payment (never its amount).
+  // The previous values are kept in the audit trail.
+  amendPayment: (id, index, changes, actorEmail) =>
+    serialize(() => prisma.$transaction(async (tx) => {
+      const inv = await tx.invoice.findUnique({ where: { id } })
+      if (!inv) throw new Error('غير موجود')
+      const payments = [...(inv.payments || [])]
+      const before = payments[index]
+      if (!before) throw new Error('الدفعة غير موجودة')
+      payments[index] = { ...before, ...changes }
+      const audit = [...(inv.audit || []), {
+        action: 'payment_amended', by: actorEmail, at: new Date().toISOString(),
+        before: { date: before.date, method: before.method, note: before.note },
+        after: { date: payments[index].date, method: payments[index].method, note: payments[index].note },
+      }]
+      return tx.invoice.update({ where: { id }, data: { payments, audit } })
+    })),
 }

@@ -7,6 +7,19 @@ const DOC_TYPES = new Set(['tax', 'internal', 'credit', 'debit'])
 const cleanDocType = (t) => (DOC_TYPES.has(t) ? t : 'tax')
 const cleanDate = (d) => (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : null)
 
+const PAY_METHODS = new Set(['نقدًا', 'تحويل بنكي', 'شبكة', 'شيك'])
+
+// Optional payment day (YYYY-MM-DD). Empty => now. Never in the future.
+function paymentDate(input) {
+  if (input === undefined || input === null || input === '') return { at: null }
+  const day = cleanDate(input)
+  if (!day) return { error: 'تاريخ غير صالح' }
+  const today = riyadhDay(new Date())
+  if (day > today) return { error: 'تاريخ الدفعة لا يمكن أن يكون في المستقبل' }
+  if (day === today) return { at: null }
+  return { at: new Date(`${day}T12:00:00+03:00`).toISOString() }
+}
+
 // Calendar day in Riyadh (UTC+3, no DST) for a Date
 const riyadhDay = (d) => new Date(d.getTime() + 3 * 3600 * 1000).toISOString().slice(0, 10)
 
@@ -176,14 +189,43 @@ export default async function invoicesRoutes(app) {
     let amount = req.body?.amount != null ? round2(req.body.amount) : balance
     if (!(amount > 0)) return reply.code(400).send({ error: 'مبلغ غير صالح' })
     if (amount > balance) return reply.code(400).send({ error: `المبلغ يتجاوز الرصيد المتبقي (${balance})` })
+    const when = paymentDate(req.body?.date)
+    if (when.error) return reply.code(400).send({ error: when.error })
+    const now = new Date().toISOString()
     const payment = {
       amount,
-      method: req.body?.method || 'نقدًا',
-      note: req.body?.note || '',
-      date: new Date().toISOString(),
+      method: PAY_METHODS.has(req.body?.method) ? req.body.method : 'نقدًا',
+      note: String(req.body?.note || '').slice(0, 200),
+      date: when.at || now,       // the day the money moved
+      recordedAt: now,            // when it was entered here
       by: req.user.email,
     }
     return invoicesRepo.recordPayment(inv.id, payment, req.user.email)
+  })
+
+  // Correct a payment's date, method or note (system admin only). The amount
+  // is never editable; the change is written to the audit trail.
+  app.put('/:id/payments/:index', async (req, reply) => {
+    if (!isSuper(req)) return reply.code(403).send({ error: 'تصحيح الدفعات متاح لمدير النظام فقط' })
+    const inv = await invoicesRepo.findById(req.params.id)
+    if (!inv) return reply.code(404).send({ error: 'غير موجود' })
+    const index = Number(req.params.index)
+    if (!Number.isInteger(index) || !(inv.payments || [])[index])
+      return reply.code(404).send({ error: 'الدفعة غير موجودة' })
+    const changes = {}
+    if (req.body?.date !== undefined) {
+      const when = paymentDate(req.body.date)
+      if (when.error) return reply.code(400).send({ error: when.error })
+      if (!when.at) return reply.code(400).send({ error: 'تاريخ غير صالح' })
+      changes.date = when.at
+    }
+    if (req.body?.method !== undefined) {
+      if (!PAY_METHODS.has(req.body.method)) return reply.code(400).send({ error: 'طريقة دفع غير معروفة' })
+      changes.method = req.body.method
+    }
+    if (req.body?.note !== undefined) changes.note = String(req.body.note || '').slice(0, 200)
+    if (!Object.keys(changes).length) return inv
+    return invoicesRepo.amendPayment(inv.id, index, changes, req.user.email)
   })
 
   // Backward-compatible "mark fully paid" shortcut
