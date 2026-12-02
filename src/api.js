@@ -72,6 +72,7 @@ export const api = {
   updateDraft: (id, payload) => put(`/invoices/${id}/draft`, payload),
   markPaid: (id) => post(`/invoices/${id}/pay`),
   recordPayment: (id, payment) => post(`/invoices/${id}/payments`, payment),
+  amendPayment: (id, index, changes) => put(`/invoices/${id}/payments/${index}`, changes),
   cancelInvoice: (id) => post(`/invoices/${id}/cancel`),
   deleteInvoice: (id) => del(`/invoices/${id}`),
 

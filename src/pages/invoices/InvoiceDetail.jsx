@@ -1,3 +1,4 @@
+import { useAuth } from '../../contexts/AuthContext'
 import { useEffect, useState, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { api } from '../../api'
@@ -47,6 +48,11 @@ export default function InvoiceDetail() {
   const [payAmount, setPayAmount] = useState('')
   const [payMethod, setPayMethod] = useState('نقدًا')
   const [payNote, setPayNote] = useState('')
+  const todayStr = () => new Date().toLocaleDateString('en-CA')
+  const [payDate, setPayDate] = useState(todayStr())
+  const [editPay, setEditPay] = useState(null) // { index, date, method, note }
+  const { userData } = useAuth()
+  const isSuper = userData?.role === 'superadmin'
   const [payBusy, setPayBusy] = useState(false)
 
   const refresh = async () => {
@@ -67,11 +73,27 @@ export default function InvoiceDetail() {
         amount: Number(payAmount),
         method: payMethod,
         note: payNote,
+        date: payDate,
       })
-      setPayAmount(''); setPayNote('')
+      setPayAmount(''); setPayNote(''); setPayDate(todayStr())
       await refresh()
     } catch (err) {
       alert(err.message || 'تعذّر تسجيل الدفعة')
+    } finally {
+      setPayBusy(false)
+    }
+  }
+
+  const saveEditPay = async () => {
+    setPayBusy(true)
+    try {
+      await api.amendPayment(id, editPay.index, {
+        date: editPay.date, method: editPay.method, note: editPay.note,
+      })
+      setEditPay(null)
+      await refresh()
+    } catch (err) {
+      alert(err.message || 'تعذّر تصحيح الدفعة')
     } finally {
       setPayBusy(false)
     }
@@ -178,6 +200,12 @@ export default function InvoiceDetail() {
                 <p className="flex justify-between gap-3">
                   <span>تاريخ التوريد</span>
                   <span className="font-mono">{formatGregorian(invoice.supplyDate)}</span>
+                </p>
+              )}
+              {invoice.status === 'paid' && payments.length > 0 && (
+                <p className="flex justify-between gap-3">
+                  <span>تاريخ السداد</span>
+                  <span className="font-mono">{formatGregorian(payments[payments.length - 1].date)}</span>
                 </p>
               )}
               <p className="text-center pt-1">
@@ -337,7 +365,26 @@ export default function InvoiceDetail() {
 
           {payments.length > 0 && (
             <div className="mb-5 space-y-2">
-              {payments.map((p, i) => (
+              {payments.map((p, i) => editPay?.index === i ? (
+                <div key={i} className="grid grid-cols-12 gap-2 items-end bg-amber-50 rounded-lg p-2">
+                  <input type="date" max={todayStr()} value={editPay.date}
+                    onChange={e => setEditPay({ ...editPay, date: e.target.value })}
+                    className="col-span-3 border border-slate-200 rounded-lg px-2 py-1.5 text-sm" />
+                  <select value={editPay.method} onChange={e => setEditPay({ ...editPay, method: e.target.value })}
+                    className="col-span-3 border border-slate-200 rounded-lg px-2 py-1.5 text-sm">
+                    <option>نقدًا</option><option>تحويل بنكي</option><option>شبكة</option><option>شيك</option>
+                  </select>
+                  <input value={editPay.note} placeholder="ملاحظة"
+                    onChange={e => setEditPay({ ...editPay, note: e.target.value })}
+                    className="col-span-4 border border-slate-200 rounded-lg px-2 py-1.5 text-sm" />
+                  <div className="col-span-2 flex gap-1">
+                    <button type="button" onClick={saveEditPay} disabled={payBusy}
+                      className="flex-1 bg-blue-600 text-white rounded-lg py-1.5 text-xs disabled:opacity-60">حفظ</button>
+                    <button type="button" onClick={() => setEditPay(null)}
+                      className="flex-1 border border-slate-200 rounded-lg py-1.5 text-xs text-slate-500">إلغاء</button>
+                  </div>
+                </div>
+              ) : (
                 <div key={i} className="flex items-center justify-between text-sm border-b border-slate-50 pb-2 last:border-0">
                   <div className="flex items-center gap-3">
                     <span className="px-2.5 py-1 rounded-full text-xs font-medium bg-green-100 text-green-700">
@@ -345,8 +392,17 @@ export default function InvoiceDetail() {
                     </span>
                     <span className="text-slate-500">{p.method}{p.note ? ` — ${p.note}` : ''}</span>
                   </div>
-                  <span className="text-slate-400 text-xs">
-                    {new Date(p.date).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' })} · {p.by}
+                  <span className="text-slate-400 text-xs flex items-center gap-2">
+                    {formatGregorian(p.date)} · {p.by}
+                    {isSuper && invoice.status !== 'cancelled' && (
+                      <button type="button" className="text-blue-600 hover:underline"
+                        onClick={() => setEditPay({
+                          index: i,
+                          date: new Date(p.date).toLocaleDateString('en-CA'),
+                          method: p.method || 'نقدًا',
+                          note: p.note || '',
+                        })}>تصحيح</button>
+                    )}
                   </span>
                 </div>
               ))}
@@ -362,14 +418,20 @@ export default function InvoiceDetail() {
                   placeholder={String(balance)}
                   className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
               </div>
-              <div className="col-span-3">
+              <div className="col-span-2">
                 <label className="block text-xs text-slate-500 mb-1">الطريقة</label>
                 <select value={payMethod} onChange={e => setPayMethod(e.target.value)}
                   className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
                   <option>نقدًا</option><option>تحويل بنكي</option><option>شبكة</option><option>شيك</option>
                 </select>
               </div>
-              <div className="col-span-4">
+              <div className="col-span-3">
+                <label className="block text-xs text-slate-500 mb-1">تاريخ الدفعة</label>
+                <input type="date" max={todayStr()} value={payDate}
+                  onChange={e => setPayDate(e.target.value || todayStr())}
+                  className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              </div>
+              <div className="col-span-2">
                 <label className="block text-xs text-slate-500 mb-1">ملاحظة</label>
                 <input value={payNote} onChange={e => setPayNote(e.target.value)}
                   className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
@@ -392,10 +454,11 @@ export default function InvoiceDetail() {
           <h3 className="font-semibold text-slate-700 mb-4">سجل التدقيق</h3>
           <div className="space-y-2">
             {[...invoice.audit].reverse().map((a, i) => {
-              const actionLabels = { created: 'إنشاء', edited: 'تعديل', payment: 'دفعة', paid: 'سداد كامل', cancelled: 'إلغاء' }
+              const actionLabels = { created: 'إنشاء', edited: 'تعديل', issued: 'إصدار', payment: 'دفعة', payment_amended: 'تصحيح دفعة', paid: 'سداد كامل', cancelled: 'إلغاء' }
               const colors = {
                 created: 'bg-blue-100 text-blue-700', edited: 'bg-amber-100 text-amber-700',
                 payment: 'bg-teal-100 text-teal-700',
+                payment_amended: 'bg-amber-100 text-amber-700', issued: 'bg-blue-100 text-blue-700',
                 paid: 'bg-green-100 text-green-700', cancelled: 'bg-red-100 text-red-700',
               }
               return (
